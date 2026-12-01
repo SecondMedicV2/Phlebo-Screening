@@ -1004,6 +1004,8 @@
             vacutainer_experience: a.vacutainerExp,
             qualification: a.qualification,
             equipment: a.equipment,
+            // Picks the tab in apps-script/application-webhook.gs: google → "📋 Raw Data", meta → "Meta Leads app".
+            page: FORM_FIRST ? 'google' : 'meta',
             source: adLead ? adLead.source : 'Website',
             meta_lead_id: adLead && adLead.source === 'Meta' ? adLead.lead : '',
             google_lead_id: adLead && adLead.source === 'Google' ? adLead.lead : '',
