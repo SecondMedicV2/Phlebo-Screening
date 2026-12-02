@@ -455,6 +455,23 @@
         }
         [hidden] { display: none !important; }
     </style>
+
+    <!-- Google tag (Google Ads AW-18325173226). Loaded only on the Google landing pages
+         (hiringphlebo.thyrocarejobs.in and /hiringphlebo/); the Meta page doesn't load it. -->
+    <script>
+        const GOOGLE_PAGE = /\/hiringphlebo(\/|\/index\.html)?$/.test(window.location.pathname)
+            || window.location.hostname.startsWith('hiringphlebo.');
+        window.dataLayer = window.dataLayer || [];
+        function gtag() { dataLayer.push(arguments); }
+        if (GOOGLE_PAGE) {
+            const gtagScript = document.createElement('script');
+            gtagScript.async = true;
+            gtagScript.src = 'https://www.googletagmanager.com/gtag/js?id=AW-18325173226';
+            document.head.appendChild(gtagScript);
+            gtag('js', new Date());
+            gtag('config', 'AW-18325173226');
+        }
+    </script>
 </head>
 <body>
 
@@ -612,8 +629,8 @@
         </div>
         <script>
             // Runs before first paint so the right step shows without a flash.
-            const FORM_FIRST = /\/hiringphlebo(\/|\/index\.html)?$/.test(window.location.pathname)
-                || window.location.hostname.startsWith('hiringphlebo.');
+            // The Google pages (GOOGLE_PAGE, set in <head>) are form-first.
+            const FORM_FIRST = GOOGLE_PAGE;
             if (!FORM_FIRST) {
                 document.getElementById('formStep').hidden = true;
                 document.getElementById('pinStep').hidden = false;
@@ -990,7 +1007,7 @@
     const GOOGLE_SHEET_WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbxOt1OXB7aQsmaMYPYpapd2CKAxtQkkKRPWbfa_I_luIRBe38rLIGl9t9sI64hy0qaJ/exec";
     const applicationId = 'APP-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase();
 
-    function saveToSheet(stage, pincode, pincodeMatch) {
+    async function saveToSheet(stage, pincode, pincodeMatch) {
         const a = applicant;
         const row = {
             timestamp: new Date().toISOString(),
@@ -1012,12 +1029,28 @@
             city: adLead ? adLead.city : '',
             email: adLead ? adLead.email : ''
         };
-        return fetch(GOOGLE_SHEET_WEBHOOK_URL, {
+        // text/plain keeps this a "simple" CORS request (Apps Script can't answer a preflight),
+        // so the webhook's reply is readable. It replies "OK" only after the row is appended.
+        const res = await fetch(GOOGLE_SHEET_WEBHOOK_URL, {
             method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
             body: JSON.stringify(row)
         });
+        const reply = (await res.text()).trim();
+        if (!res.ok || reply !== 'OK') {
+            throw new Error(`Sheet webhook did not confirm the save (HTTP ${res.status}): ${reply.slice(0, 200)}`);
+        }
+    }
+
+    // ==================== GOOGLE ADS CONVERSION ====================
+    // "Submit lead form" conversion. Sent once per application, only after the sheet confirms the
+    // "Form submitted" row was saved. transaction_id lets Google Ads drop any duplicate.
+    const ADS_CONVERSION = 'AW-18325173226/WYTZCI2--NAcEOrnj6JE';
+    let conversionSent = false;
+    function reportApplicationConversion() {
+        if (!GOOGLE_PAGE || conversionSent) return;
+        conversionSent = true;
+        gtag('event', 'conversion', { send_to: ADS_CONVERSION, transaction_id: applicationId });
     }
 
     // ==================== STEP 1 SUBMIT: SAVE FORM ====================
@@ -1056,6 +1089,7 @@
             setSubmitting(false);
             return;
         }
+        reportApplicationConversion();
         setSubmitting(false);
 
         if (!FORM_FIRST) {
